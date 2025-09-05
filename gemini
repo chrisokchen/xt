@@ -1,0 +1,62 @@
+
+
+以下這些 CLI 旗標（flags）屬於 \*\*Gemini CLI（或類似工具）\*\*的遙測（telemetry）設定，幫助你控制資料收集與傳輸流程：
+
+---
+
+## 旗標說明
+
+| 開關名稱                        | 用途                                                                                                                                                                      |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--telemetry`               | 啟用或停用遙測功能（是否要「送出」資料）。其他 `--telemetry-*` 旗標設定值，但不會自行啟用遙測。 ([Medium][1])                                                                                                  |
+| `--telemetry-target`        | 指定哪裡收遙測資料，有 `"local"`（本地）或 `"gcp"`（Google Cloud）可選。會覆蓋設定檔內預設值。 ([google-gemini.github.io][2])                                                                           |
+| `--telemetry-otlp-endpoint` | 指定 OTLP（OpenTelemetry Protocol）的接收端點 URL，可覆蓋環境變數與設定檔。可設定為空字串避免送出 OTLP 請求。 ([GitHub][3], [OpenTelemetry][4])                                                             |
+| `--telemetry-otlp-protocol` | 指定使用哪種 OTLP 傳輸協議：`grpc` 或 `http`。會覆蓋設定檔中的預設協議。 ([OpenTelemetry][4])                                                                                                     |
+| `--telemetry-log-prompts`   | 是否將使用者的 prompts 記錄下來作為遙測資料的一部分（開啟或關閉），同樣會覆蓋設定檔。 ([Medium][1])                                                                                                           |
+| `--telemetry-outfile`       | 將所有遙測資料輸出到指定檔案，通常用於本地分析或除錯。要正確運作一般需配合 `--telemetry-target=local` 及 `--telemetry-otlp-endpoint=""` 使用，避免預設嘗試連線到 OTLP server。 ([google-gemini.github.io][2], [GitHub][3]) |
+
+---
+
+## 運作邏輯簡析
+
+* 一般預設為 **不送遙測**，必須明確啟用 `--telemetry`。
+* 若指定 `--telemetry-target=local`，通常會啟動本地的 OpenTelemetry 收集流程（如收集工具 + Jaeger UI），呈現 traces／logs／metrics 等。 ([google-gemini.github.io][2])
+* 若指定 `--telemetry-target=gcp`，則會把遙測資料送往 Google Cloud。必要前置設定（如環境變數、授權憑證等）也需符合。 ([google-gemini.github.io][2], [Medium][1])
+* 遇到 `--telemetry-outfile`，CLI 通常仍會嘗試送 OTLP（如果 endpoint 沒清空），所以建議加上 `--telemetry-otlp-endpoint=""`，以確保資料只寫入本地檔案。 ([GitHub][3])
+
+---
+
+## 主要用途概覽
+
+* **開發除錯**：快速用 `--telemetry-target=local` 查看 CLI 執行流程。
+* **本地分析**：用 `--telemetry-outfile` 將遙測資料存檔，後續能離線觀察。
+* **雲端監控**：透過 `--telemetry-target=gcp` 將資料送至 Google Cloud 進行監控與運維分析。
+* **細節控制**：用 `--telemetry-log-prompts`、`--telemetry-otlp-protocol` 等調整送出的資料內容與方式。
+
+---
+
+## 範例：存檔分析但不外送
+
+```bash
+gemini \
+  --telemetry \
+  --telemetry-target=local \
+  --telemetry-otlp-endpoint="" \
+  --telemetry-outfile="./telemetry.json" \
+  --prompt "Hello!"
+```
+
+此設定下：
+
+* 啟用遙測功能；
+* 本地收集（非遠端）；
+* 並將內容保存至 `telemetry.json`，不對外送 OTLP 請求。
+
+---
+
+若你還想針對某個特定 use-case（如進一步搭配 Jaeger / Cloud Trace 使用），也可以告訴我，我可以幫你補充設定示例！
+
+[1]: https://medium.com/google-cloud/gemini-cli-tutorial-series-part-2-gemini-cli-command-line-parameters-e64e21b157be?utm_source=chatgpt.com "Gemini CLI Tutorial Series — Part 2"
+[2]: https://google-gemini.github.io/gemini-cli/docs/telemetry.html?utm_source=chatgpt.com "Gemini CLI Observability Guide - GitHub Pages"
+[3]: https://github.com/google-gemini/gemini-cli/issues/5063?utm_source=chatgpt.com "Telemetry file export requires explicit empty OTLP endpoint"
+[4]: https://opentelemetry.io/docs/languages/sdk-configuration/otlp-exporter/?utm_source=chatgpt.com "OTLP Exporter Configuration"
